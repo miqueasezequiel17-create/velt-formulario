@@ -32,23 +32,23 @@ http.createServer(async(req,res)=>{
   if(!TOKEN)return send(res,503,{error:'Pagos no configurados'});
   const b=await body(req);const p=P[b.id];if(!p)return send(res,400,{error:'Producto inválido'});
   const nombre=clean(b.nombre),apellido=clean(b.apellido),tel=String(b.tel||'').replace(/\D/g,'').slice(0,15);
-  const pref={items:[{id:b.id,title:p[0],quantity:1,currency_id:'ARS',unit_price:p[1]}],
-   payer:{name:nombre,surname:apellido},external_reference:b.id+'|'+Date.now(),
-   metadata:{nombre,apellido,tel,producto:p[0]},statement_descriptor:'VELT',
-   back_urls:{success:SITE+'/?pago=ok',failure:SITE+'/?pago=error',pending:SITE+'/?pago=pendiente'},auto_return:'approved'};
-  if(SELF)pref.notification_url=SELF+'/api/webhook';
-  const r=await mp('/checkout/preferences',{method:'POST',body:JSON.stringify(pref)});
-  if(!r.ok)return send(res,502,{error:'No se pudo crear el pago'});
-  return send(res,200,{url:r.data.init_point});
+  const amt=p[1].toFixed(2),ref=b.id+'|'+Date.now();
+  const order={type:'online',processing_mode:'manual',total_amount:amt,external_reference:ref,description:p[0],
+   items:[{title:p[0],unit_price:amt,quantity:1}],
+   config:{online:{success_url:SITE+'/?pago=ok',failure_url:SITE+'/?pago=error',pending_url:SITE+'/?pago=pendiente',auto_return:'approved'}}};
+  console.log('ORDEN',ref,p[0],nombre,apellido,tel);
+  const r=await mp('/v1/orders',{method:'POST',body:JSON.stringify(order),headers:{'X-Idempotency-Key':require('crypto').randomUUID()}});
+  if(!r.ok){console.log('MP error',r.status,JSON.stringify(r.data).slice(0,300));return send(res,502,{error:'No se pudo crear el pago'})}
+  return send(res,200,{url:r.data.checkout_url});
  }
  if(u.pathname==='/api/estado'&&req.method==='GET'){ // el sitio confirma con Mercado Pago, no con lo que dice el navegador
   const id=(u.searchParams.get('payment_id')||'').replace(/\D/g,'');if(!id||!TOKEN)return send(res,400,{error:'Falta pago'});
   const r=await mp('/v1/payments/'+id);if(!r.ok)return send(res,404,{error:'Pago no encontrado'});
-  const d=r.data;return send(res,200,{status:d.status,producto:(d.metadata&&d.metadata.producto)||(d.additional_info&&d.additional_info.items&&d.additional_info.items[0]&&d.additional_info.items[0].title)||'',monto:d.transaction_amount});
+  const d=r.data,pk=String(d.external_reference||'').split('|')[0];return send(res,200,{status:d.status,producto:(P[pk]&&P[pk][0])||d.description||'',monto:d.transaction_amount});
  }
  if(u.pathname==='/api/webhook'){ // aviso de Mercado Pago: se verifica consultando el pago
   const b=await body(req);const id=(b&&b.data&&b.data.id)||u.searchParams.get('data.id')||u.searchParams.get('id');
-  if(id&&TOKEN){const r=await mp('/v1/payments/'+String(id).replace(/\D/g,''));if(r.ok)console.log('PAGO',r.data.id,r.data.status,r.data.transaction_amount,(r.data.metadata||{}).producto)}
+  if(id&&TOKEN){const sid=String(id).replace(/[^\w]/g,'');const r=/^ORD/i.test(sid)?await mp('/v1/orders/'+sid):await mp('/v1/payments/'+sid.replace(/\D/g,''));if(r.ok)console.log('AVISO MP',sid,r.data.status,r.data.status_detail||'',r.data.total_paid_amount||r.data.transaction_amount,r.data.external_reference)}
   res.writeHead(200);return res.end('ok');
  }
  send(res,404,{error:'No encontrado'});
