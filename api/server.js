@@ -32,7 +32,7 @@ http.createServer(async(req,res)=>{
   if(!TOKEN)return send(res,503,{error:'Pagos no configurados'});
   const b=await body(req);const p=P[b.id];if(!p)return send(res,400,{error:'Producto inválido'});
   const nombre=clean(b.nombre),apellido=clean(b.apellido),tel=String(b.tel||'').replace(/\D/g,'').slice(0,15);
-  const amt=p[1].toFixed(2),ref=b.id+'|'+Date.now();
+  const amt=p[1].toFixed(2),ref=b.id+'_'+Date.now();
   const order={type:'online',processing_mode:'manual',total_amount:amt,external_reference:ref,description:p[0],
    items:[{title:p[0],unit_price:amt,quantity:1}],
    config:{online:{success_url:SITE+'/?pago=ok',failure_url:SITE+'/?pago=error',pending_url:SITE+'/?pago=pendiente',auto_return:'approved'}}};
@@ -44,7 +44,7 @@ http.createServer(async(req,res)=>{
  if(u.pathname==='/api/estado'&&req.method==='GET'){ // el sitio confirma con Mercado Pago, no con lo que dice el navegador
   const id=(u.searchParams.get('payment_id')||'').replace(/\D/g,'');if(!id||!TOKEN)return send(res,400,{error:'Falta pago'});
   const r=await mp('/v1/payments/'+id);if(!r.ok)return send(res,404,{error:'Pago no encontrado'});
-  const d=r.data,pk=String(d.external_reference||'').split('|')[0];return send(res,200,{status:d.status,producto:(P[pk]&&P[pk][0])||d.description||'',monto:d.transaction_amount});
+  const d=r.data,pk=String(d.external_reference||'').split('_')[0];return send(res,200,{status:d.status,producto:(P[pk]&&P[pk][0])||d.description||'',monto:d.transaction_amount});
  }
  if(u.pathname==='/api/webhook'){ // aviso de Mercado Pago: se verifica consultando el pago
   const b=await body(req);const id=(b&&b.data&&b.data.id)||u.searchParams.get('data.id')||u.searchParams.get('id');
