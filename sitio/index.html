@@ -304,7 +304,7 @@ function openMenu(){var l=document.getElementById('ovl');l.innerHTML='';VIEWS.fo
 function closeMenu(){document.getElementById('ov').hidden=true}window.closeMenu=closeMenu;
 function modal(h){var m=document.getElementById('md');document.getElementById('box').innerHTML='<button class="x" onclick="closeModal()">✕</button>'+h;m.hidden=false}
 window.closeModal=function(){document.getElementById('md').hidden=true};
-function wa(t){window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(t),'_blank')}
+function wa(t){var u='https://wa.me/'+WA+'?text='+encodeURIComponent(t),w=null;try{w=window.open(u,'_blank')}catch(e){}if(!w||w.closed||typeof w.closed=='undefined'){location.href=u}}
 window.ask=function(what){modal('<h3>Reservá <em>'+what+'</em></h3><p>Dejanos tus datos y seguimos por WhatsApp con el mensaje armado.</p><input id="n1" placeholder="Nombre"><input id="n2" placeholder="Apellido"><input id="n3" placeholder="Teléfono" inputmode="tel"><button class="pill red" id="go1">Seguir por WhatsApp</button>');
  document.getElementById('go1').onclick=function(){var a=n1.value.trim(),b=n2.value.trim(),c=n3.value.trim();if(!a||!c){n1.focus();return}wa('Hola, soy '+a+' '+b+' ('+c+'). Quiero reservar '+what+'.');closeModal()}};
 var API='https://velt-pagos.onrender.com';
@@ -345,7 +345,7 @@ function bienvenido(u){modal('<h3>¡Listo, <em>bienvenido!</em></h3><p>Entraste 
 function entrarGoogle(){var b=$('gg');if(b){b.disabled=true;b.lastChild.textContent=' Abriendo Google…'}
  loadFB().then(function(F){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return F.auth.signInWithPopup(p)}).then(function(r){var u=r.user;
   return FB.db.collection('usuarios').doc(u.uid).get().then(function(doc){if(doc.exists&&doc.data().whatsapp)bienvenido(u);else perfil(u)})})
- .catch(function(e){if(b){b.disabled=false;b.lastChild.textContent=' Continuar con Google'}var er=$('er');if(er)er.textContent=(e&&e.code==='auth/popup-closed-by-user')?'Cerraste la ventana de Google. Probá de nuevo.':'No se pudo entrar con Google. Probá de nuevo o escribinos.'})}
+ .catch(function(e){if(b){b.disabled=false;b.lastChild.textContent=' Continuar con Google'}var er=$('er');if(er)er.textContent=(e&&e.code==='auth/popup-closed-by-user')?'Cerraste la ventana de Google. Probá de nuevo.':'No se pudo entrar con Google ('+((e&&e.code)||'error').replace('auth/','')+'). Probá de nuevo o escribinos.';console.log('VELT login',e&&e.code,e&&e.message)})}
 window.openLogin=function(){if(U){modal('<h3>Mi <em>cuenta</em></h3><p>'+esc(U.displayName||'')+'<br>'+esc(U.email)+'</p><button class="pill" id="lo">Salir</button>'+dudas());$('lo').onclick=function(){FB.auth.signOut();closeModal()};return}
  modal('<h3>Ingresar a <em>VELT</em></h3><p>Creá tu cuenta o entrá con un toque. Si es tu primera vez, se crea sola.</p><button class="pill gbtn" id="gg">'+GI+'<span> Continuar con Google</span></button><p class="er" id="er"></p><button class="lnk" id="ox">Explorar sin tener cuenta</button>'+dudas());
  $('gg').onclick=entrarGoogle;$('ox').onclick=closeModal;loadFB().catch(function(){})};
