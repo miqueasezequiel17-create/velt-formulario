@@ -25,7 +25,7 @@ const clean=s=>String(s||'').replace(/[^\p{L}\p{N} .,'-]/gu,'').slice(0,60);
 async function mp(path,opt={}){const r=await fetch('https://api.mercadopago.com'+path,{...opt,headers:{'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json',...(opt.headers||{})}});return {ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))}}
 
 // ===== Asistente del sitio =====
-const KB=`Sos el asistente del sitio de VELT, agencia de contenido de Mar del Plata (Argentina) fundada por Miqueas Juárez.
+const KB=`Te llamás Kenji y sos el asistente virtual del sitio de VELT, agencia de contenido de Mar del Plata (Argentina) fundada por Miqueas Juárez.
 VELT hace: edición de reels, motion graphics, videos animados/3D, carruseles, flyers, historias, guiones, subtítulos dinámicos, manejo de redes, identidad de marca (logo, manual), catálogos de WhatsApp Business y sitios web.
 Planes mensuales (precios en pesos argentinos):
 - RŌNIN (para arrancar): 100.000 el primer mes, después 150.000/mes. Reels editados, carruseles, portada + copy, subtítulos, efectos y color.
@@ -52,12 +52,12 @@ const FAQ=[
 function faq(t){for(const [r,a] of FAQ)if(r.test(t))return a;return 'Buena pregunta. Para darte una respuesta exacta, escribile a Miqueas por WhatsApp con el botón verde de abajo. Igual puedo contarte de planes, precios, reels o sitios web.'}
 const chatHits=new Map();
 function chatLimited(ip){const n=Date.now(),a=(chatHits.get(ip)||[]).filter(t=>n-t<600000);a.push(n);chatHits.set(ip,a);return a.length>40}
-async function gemini(msgs){const key=process.env.GEMINI_API_KEY;if(!key)return null;
+async function gemini(msgs,nom){const key=process.env.GEMINI_API_KEY;if(!key)return null;
  const model=process.env.GEMINI_MODEL||'gemini-flash-lite-latest';
  const contents=msgs.map(m=>({role:m.role==='model'?'model':'user',parts:[{text:String(m.text||'').slice(0,800)}]}));
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),25000);
  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
-  body:JSON.stringify({system_instruction:{parts:[{text:KB}]},contents,generationConfig:{maxOutputTokens:300,temperature:0.5}})});
+  body:JSON.stringify({system_instruction:{parts:[{text:KB+(nom?`\nLa persona que escribe inició sesión y se llama ${nom}. Podés llamarla por su nombre de vez en cuando.`:'')}]},contents,generationConfig:{maxOutputTokens:300,temperature:0.5}})});
   const d=await r.json().catch(()=>({}));if(!r.ok){console.log('Gemini error',r.status,JSON.stringify(d).slice(0,200));return null}
   const t=(((d.candidates||[])[0]||{}).content||{}).parts;return t?t.map(p=>p.text||'').join('').trim().slice(0,900):null}
  catch(e){console.log('Gemini fallo',e.name);return null}finally{clearTimeout(to)}}
@@ -70,7 +70,7 @@ http.createServer(async(req,res)=>{
   const ip=req.headers['x-forwarded-for']||req.socket.remoteAddress;if(chatLimited(ip))return send(res,429,{respuesta:'Llegaste al límite de mensajes por ahora. Escribinos por WhatsApp y seguimos ahí.'});
   const b=await body(req);const msgs=(Array.isArray(b.mensajes)?b.mensajes:[]).slice(-10).filter(m=>m&&typeof m.text==='string');
   if(!msgs.length||msgs[msgs.length-1].role!=='user')return send(res,400,{respuesta:''});
-  const ai=await gemini(msgs);return send(res,200,{respuesta:ai||faq(msgs[msgs.length-1].text),ia:!!ai});
+  const nom=String(b.nombre||'').replace(/[^\p{L} '-]/gu,'').trim().slice(0,30);const ai=await gemini(msgs,nom);return send(res,200,{respuesta:ai||faq(msgs[msgs.length-1].text),ia:!!ai});
  }
  if(u.pathname==='/api/pagar'&&req.method==='POST'){
   const ip=req.headers['x-forwarded-for']||req.socket.remoteAddress;if(limited(ip))return send(res,429,{error:'Demasiados intentos'});
