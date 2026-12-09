@@ -53,9 +53,9 @@ function faq(t){for(const [r,a] of FAQ)if(r.test(t))return a;return 'Buena pregu
 const chatHits=new Map();
 function chatLimited(ip){const n=Date.now(),a=(chatHits.get(ip)||[]).filter(t=>n-t<600000);a.push(n);chatHits.set(ip,a);return a.length>40}
 async function gemini(msgs){const key=process.env.GEMINI_API_KEY;if(!key)return null;
- const model=process.env.GEMINI_MODEL||'gemini-flash-latest';
+ const model=process.env.GEMINI_MODEL||'gemini-flash-lite-latest';
  const contents=msgs.map(m=>({role:m.role==='model'?'model':'user',parts:[{text:String(m.text||'').slice(0,800)}]}));
- const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),25000);
  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
   body:JSON.stringify({system_instruction:{parts:[{text:KB}]},contents,generationConfig:{maxOutputTokens:300,temperature:0.5}})});
   const d=await r.json().catch(()=>({}));if(!r.ok){console.log('Gemini error',r.status,JSON.stringify(d).slice(0,200));return null}
